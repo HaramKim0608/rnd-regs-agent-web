@@ -5,7 +5,7 @@
 ## 실행
 
 ```powershell
-cd C:\Users\apro\Documents\Codex\2026-06-29\361836\outputs\rnd-regs-agent-web
+cd C:\...\rnd-regs-agent-web
 py -3.8 app.py
 ```
 
