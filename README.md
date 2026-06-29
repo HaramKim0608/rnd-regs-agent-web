@@ -40,6 +40,7 @@ OPENAI_MODEL=gpt-5.5
 ## 참고
 
 이 구현은 smilemin07님이 제공한 `korean-rnd-regs-mcp` 프로젝트의 구조를 참고했습니다. 특히 `rule_sets` manifest, 국가법령정보센터 OpenAPI 조회, 조문 단위 검색, 원문 유지 원칙을 웹 서비스 형태로 재구성했습니다.
+https://github.com/smilemin07/korean-rnd-regs-mcp
 
 본 서비스는 법률 자문이 아니며 최종 승인·불승인 판단은 원문, 협약서, 사업 공고문, 전문기관 지침, 기관 내부 결재 기준을 함께 확인해야 합니다.
 
