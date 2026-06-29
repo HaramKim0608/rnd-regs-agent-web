@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>국가 R&D 규정 검토</title>
+  <link rel="icon" href="/static/mark.png" type="image/png">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/mark.png" alt="" class="brand-mark">
+      <div>
+        <h1>국가 R&D 규정 검토</h1>
+        <p>협약변경 · 연구개발비 · 기관변경 판단 보조</p>
+      </div>
+    </div>
+    <div class="status-row" id="statusRow">
+      <span class="status-chip muted">상태 확인 중</span>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="input-panel" aria-label="검토 입력">
+      <div class="field-row">
+        <label for="reviewType">검토 유형</label>
+        <select id="reviewType">
+          <option value="contract_change">협약변경 승인 여부</option>
+          <option value="budget">연구개발비·비목 변경</option>
+          <option value="institution">기관·책임자 변경</option>
+          <option value="period">기간·단계 변경</option>
+          <option value="general">기타 규정 검토</option>
+        </select>
+      </div>
+
+      <label for="question">사안</label>
+      <textarea id="question" spellcheck="false">주관연구개발기관이 과제 수행 중 일부 연구내용과 연구개발비를 공동연구개발기관으로 이관하려고 합니다. 협약변경 승인을 해야 하는 사안인지, 단순 통보로 가능한지 검토해 주세요.</textarea>
+
+      <div class="keyword-head">
+        <label for="keywords">검색 키워드</label>
+        <button class="ghost-button" id="makeKeywords" type="button" title="입력된 사안에서 키워드를 다시 추출">↻</button>
+      </div>
+      <input id="keywords" value="협약 변경, 사전 승인, 통보, 연구개발과제협약, 연구개발비, 연구개발기관">
+
+      <details class="settings">
+        <summary>연결 설정</summary>
+        <label for="lawKey">국가법령정보센터 OC</label>
+        <input id="lawKey" type="password" autocomplete="off" placeholder="서버 LAW_API_KEY가 없을 때만 입력">
+      </details>
+
+      <div class="actions">
+        <button id="analyzeButton" class="primary-button" type="button">검토</button>
+        <button id="clearButton" class="secondary-button" type="button">정리</button>
+      </div>
+    </section>
+
+    <section class="result-panel" aria-live="polite">
+      <div id="emptyState" class="empty-state">
+        <img src="/static/mark.png" alt="">
+        <h2>검토 대기</h2>
+        <p>사안과 키워드가 준비되었습니다.</p>
+      </div>
+
+      <div id="loadingState" class="loading-state hidden">
+        <div class="progress-line"></div>
+        <p>법령 원문과 조문 후보를 확인하고 있습니다.</p>
+      </div>
+
+      <div id="result" class="hidden"></div>
+    </section>
+  </main>
+
+  <footer class="footer-note">
+    본 서비스는 규정 검토를 보조하며, 최종 법률 판단이나 기관 결재를 대체하지 않습니다.
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
