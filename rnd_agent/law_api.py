@@ -88,6 +88,17 @@ def _request_with_retry(url: str, params: dict, timeout: int = 30) -> requests.R
 
 def _parse_xml(response: requests.Response) -> ET.Element:
     content = response.content
+    decoded = content.decode(response.encoding or "utf-8", errors="replace")
+    if "<html" in decoded[:2000].lower():
+        if "미신청된 목록/본문" in decoded:
+            raise LawApiError(
+                ERROR_AUTH_FAILED,
+                "국가법령정보센터에서 법령·행정규칙의 목록/본문 API 이용권한을 확인하십시오.",
+            )
+        raise LawApiError(
+            ERROR_PARSE_FAILED,
+            "국가법령정보센터가 XML이 아닌 HTML 응답을 반환했습니다.",
+        )
     try:
         root = ET.fromstring(content)
     except ET.ParseError as exc:
@@ -341,4 +352,3 @@ def _format_date(raw: str) -> str:
     if len(raw) == 8 and raw.isdigit():
         return f"{raw[:4]}-{raw[4:6]}-{raw[6:8]}"
     return raw
-

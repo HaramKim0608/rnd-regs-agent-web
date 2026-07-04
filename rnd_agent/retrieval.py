@@ -259,6 +259,8 @@ class RegulationRetriever:
             response = self.search_provision(term)
             for error in response.get("errors", []):
                 if error.get("code") == "auth_failed":
+                    if not any(item.get("code") == "auth_failed" for item in errors):
+                        errors.append({**error, "keyword": origin})
                     continue
                 errors.append({**error, "keyword": origin})
             for match in response.get("results", []):
@@ -287,6 +289,8 @@ class RegulationRetriever:
             response["errors"] = errors[:20]
         if not self.law_api_key:
             response["note"] = "국가법령정보센터 OC 키가 없어 원문 검색을 수행하지 못했습니다. LAW_API_KEY를 설정하거나 화면의 OC 키를 입력하십시오."
+        elif any(error.get("code") == "auth_failed" for error in errors):
+            response["note"] = "국가법령정보센터가 원문 조회를 거부했습니다. OPEN API 신청내역에서 법령·행정규칙의 목록 조회와 본문 조회가 모두 승인됐는지 확인하십시오."
         return response
 
     def get_provision_detail(self, provision_id: str) -> dict:

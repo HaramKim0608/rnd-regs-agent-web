@@ -37,7 +37,7 @@ async function refreshHealth() {
     const res = await fetch("/api/health");
     const data = await res.json();
     statusRow.innerHTML = "";
-    statusRow.append(chip(`법령 API ${data.law_api_configured ? "연결" : "키 필요"}`, data.law_api_configured ? "good" : "warn"));
+    statusRow.append(chip(`법령 API ${data.law_api_configured ? "키 설정" : "키 필요"}`, data.law_api_configured ? "good" : "warn"));
     statusRow.append(chip(`AI ${data.openai_configured ? data.openai_model : "규칙기반"}`, data.openai_configured ? "good" : "warn"));
   } catch (err) {
     statusRow.innerHTML = `<span class="status-chip warn">서버 연결 실패</span>`;
@@ -231,4 +231,3 @@ function escapeAttr(value) {
 }
 
 init();
-
