@@ -36,6 +36,7 @@
 ## 설치 및 실행
 
 ```powershell
+cd C:\...\rnd-regs-agent-web
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 python app.py
