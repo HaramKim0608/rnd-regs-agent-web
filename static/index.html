@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>국가 R&D 규정 검토</title>
+  <title>국가 R&amp;D 규정 검토</title>
   <link rel="icon" href="/static/mark.png" type="image/png">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -12,64 +12,142 @@
     <div class="brand">
       <img src="/static/mark.png" alt="" class="brand-mark">
       <div>
-        <h1>국가 R&D 규정 검토</h1>
-        <p>협약변경 · 연구개발비 · 기관변경 판단 보조</p>
+        <h1>국가 R&amp;D 규정 검토</h1>
+        <p>협약변경 · 연구개발비 · 기관변경 근거 중심 판단 보조</p>
       </div>
     </div>
+    <nav class="tab-nav" aria-label="기능 전환">
+      <button class="tab-button active" data-tab="analyze" type="button">사안 검토</button>
+      <button class="tab-button" data-tab="search" type="button">조문 검색</button>
+      <button class="tab-button" data-tab="rules" type="button">등록 규정 <span id="rulesCountBadge">16</span></button>
+    </nav>
     <div class="status-row" id="statusRow">
       <span class="status-chip muted">상태 확인 중</span>
     </div>
   </header>
 
-  <main class="app-shell">
-    <section class="input-panel" aria-label="검토 입력">
-      <div class="field-row">
-        <label for="reviewType">검토 유형</label>
-        <select id="reviewType">
-          <option value="contract_change">협약변경 승인 여부</option>
-          <option value="budget">연구개발비·비목 변경</option>
-          <option value="institution">기관·책임자 변경</option>
-          <option value="period">기간·단계 변경</option>
-          <option value="general">기타 규정 검토</option>
-        </select>
-      </div>
+  <main class="workspace">
+    <!-- Tab 1: Analyze -->
+    <section id="tab-analyze" class="tab-panel active">
+      <div class="app-shell">
+        <section class="input-panel" aria-label="검토 입력">
+          <div class="field-row">
+            <label for="reviewType">검토 유형</label>
+            <select id="reviewType">
+              <option value="contract_change">협약변경 승인 여부</option>
+              <option value="budget">연구개발비·비목 변경</option>
+              <option value="institution">기관·책임자 변경</option>
+              <option value="period">기간·단계 변경</option>
+              <option value="equipment">시설·장비 관리</option>
+              <option value="general">기타 규정 검토</option>
+            </select>
+          </div>
 
-      <label for="question">사안</label>
-      <textarea id="question" spellcheck="false">주관연구개발기관이 과제 수행 중 일부 연구내용과 연구개발비를 공동연구개발기관으로 이관하려고 합니다. 협약변경 승인을 해야 하는 사안인지, 단순 통보로 가능한지 검토해 주세요.</textarea>
+          <label for="question">사안</label>
+          <textarea id="question" spellcheck="false">주관연구개발기관이 과제 수행 중 일부 연구내용과 연구개발비를 공동연구개발기관으로 이관하려고 합니다. 협약변경 승인을 해야 하는 사안인지, 단순 통보로 가능한지 검토해 주세요.</textarea>
 
-      <div class="keyword-head">
-        <label for="keywords">검색 키워드</label>
-        <button class="ghost-button" id="makeKeywords" type="button" title="입력된 사안에서 키워드를 다시 추출">↻</button>
-      </div>
-      <input id="keywords" value="협약 변경, 사전 승인, 통보, 연구개발과제협약, 연구개발비, 연구개발기관">
+          <div class="keyword-head">
+            <label for="keywords">검색 키워드</label>
+            <button class="ghost-button" id="makeKeywords" type="button" title="입력된 사안에서 키워드를 다시 추출">↻</button>
+          </div>
+          <input id="keywords" value="협약 변경, 사전 승인, 통보, 연구개발과제협약, 연구개발비, 연구개발기관">
 
-      <details class="settings">
-        <summary>연결 설정</summary>
-        <label for="lawKey">국가법령정보센터 OC</label>
-        <input id="lawKey" type="password" autocomplete="off" placeholder="서버 LAW_API_KEY가 없을 때만 입력">
-      </details>
+          <div class="scope-options">
+            <label class="checkbox-label">
+              <input id="includeSectorKt" type="checkbox">
+              <span>국토교통 R&amp;D 분야 규정 함께 검토</span>
+            </label>
+          </div>
 
-      <div class="actions">
-        <button id="analyzeButton" class="primary-button" type="button">검토</button>
-        <button id="clearButton" class="secondary-button" type="button">정리</button>
+          <details class="settings">
+            <summary>연결 설정</summary>
+            <label for="lawKey">국가법령정보센터 OC</label>
+            <input id="lawKey" type="password" autocomplete="off" placeholder="서버 LAW_API_KEY가 없을 때만 입력">
+            <p class="helper-note">입력한 OC 키는 현재 브라우저 탭(sessionStorage)에만 임시 보관되며 HTTP 헤더로 전송됩니다.</p>
+          </details>
+
+          <div class="actions">
+            <button id="analyzeButton" class="primary-button" type="button">검토</button>
+            <button id="clearButton" class="secondary-button" type="button">정리</button>
+          </div>
+        </section>
+
+        <section class="result-panel" aria-live="polite">
+          <div id="emptyState" class="empty-state">
+            <img src="/static/mark.png" alt="">
+            <h2>검토 대기</h2>
+            <p>사안과 키워드가 준비되었습니다. 주제에 맞는 규정만 선별해 법률·시행령·행정규칙을 균형 있게 검토합니다.</p>
+          </div>
+
+          <div id="loadingState" class="loading-state hidden">
+            <div class="progress-line"></div>
+            <p>관련 법령 원문과 조문·가지조문·별표를 병렬로 확인하고 있습니다.</p>
+          </div>
+
+          <div id="result" class="hidden"></div>
+        </section>
       </div>
     </section>
 
-    <section class="result-panel" aria-live="polite">
-      <div id="emptyState" class="empty-state">
-        <img src="/static/mark.png" alt="">
-        <h2>검토 대기</h2>
-        <p>사안과 키워드가 준비되었습니다.</p>
+    <!-- Tab 2: Direct Provision Search -->
+    <section id="tab-search" class="tab-panel hidden">
+      <div class="panel-card">
+        <div class="search-bar-grid">
+          <div>
+            <label for="searchQuery">조문·별표 키워드 검색</label>
+            <input id="searchQuery" type="text" placeholder="예: 협약의 변경, 연구개발비 정산, 연구책임자, 별표">
+          </div>
+          <div>
+            <label for="searchRuleFilter">대상 규정</label>
+            <select id="searchRuleFilter">
+              <option value="">전체 등록 규정 (16개)</option>
+            </select>
+          </div>
+          <div class="search-action-wrap">
+            <button id="searchButton" class="primary-button" type="button">검색</button>
+          </div>
+        </div>
+        <div id="searchStatus" class="search-status"></div>
+        <div id="searchResults" class="search-results">
+          <p class="muted-center">검색어를 입력하면 등록된 법령·행정규칙의 조문, 가지조문, 별표를 실시간 조회합니다.</p>
+        </div>
       </div>
+    </section>
 
-      <div id="loadingState" class="loading-state hidden">
-        <div class="progress-line"></div>
-        <p>법령 원문과 조문 후보를 확인하고 있습니다.</p>
+    <!-- Tab 3: Registered Rules Directory -->
+    <section id="tab-rules" class="tab-panel hidden">
+      <div class="panel-card">
+        <div class="rules-header">
+          <div>
+            <h2>등록된 국가 R&amp;D 규정 목록</h2>
+            <p class="helper-note">사안 검토 시 주제별 자동 선별 정책에 따라 관련 규정만 우선 조회하며, 조문 검색에서는 전체 규정을 탐색할 수 있습니다.</p>
+          </div>
+          <select id="tierFilter" aria-label="Tier 필터">
+            <option value="">전체 Tier</option>
+            <option value="Tier 1">Tier 1 (핵심 법령)</option>
+            <option value="Tier 2">Tier 2 (주요 행정규칙)</option>
+            <option value="Supplementary">Supplementary (보충 법령)</option>
+            <option value="Sector">Sector (국토교통 분야)</option>
+          </select>
+        </div>
+        <div id="rulesGrid" class="rules-grid"></div>
       </div>
-
-      <div id="result" class="hidden"></div>
     </section>
   </main>
+
+  <!-- Provision Full-Text Modal -->
+  <div id="provisionModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">조문 원문</h2>
+          <div id="modalMeta" class="modal-meta"></div>
+        </div>
+        <button id="closeModal" class="secondary-button" type="button">닫기</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
 
   <footer class="footer-note">
     본 서비스는 규정 검토를 보조하며, 최종 법률 판단이나 기관 결재를 대체하지 않습니다.

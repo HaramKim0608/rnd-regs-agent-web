@@ -8,16 +8,30 @@ from typing import Any, Dict, List, Optional
 import requests
 
 from .config import env, public_status
+from .law_api import pool_cache_summary
 from .prompts import SYSTEM_PROMPT, build_user_prompt
 from .retrieval import DISCLAIMER, RegulationRetriever, infer_issue_keywords
+from .rules import RULE_SET_COUNT
 
 
 class ReviewAgent:
-    def __init__(self) -> None:
-        self.settings = env()
+    def __init__(self, settings_override: Optional[Dict[str, str]] = None) -> None:
+        self._settings_override = settings_override
+
+    def _settings(self) -> Dict[str, str]:
+        if self._settings_override is not None:
+            return dict(self._settings_override)
+        return env()
 
     def health(self) -> dict:
-        return {"status": "ok", "service": "rnd-regs-agent-web", **public_status()}
+        return {
+            "status": "ok",
+            "service": "rnd-regs-agent-web",
+            "version": "0.2",
+            "rule_count": RULE_SET_COUNT,
+            "cache": pool_cache_summary(),
+            **public_status(),
+        }
 
     def analyze(self, payload: dict) -> dict:
         question = (payload.get("question") or "").strip()
@@ -33,15 +47,27 @@ class ReviewAgent:
         if not keywords:
             keywords = infer_issue_keywords(question)
 
+        include_sector_kt = bool(payload.get("includeSectorKt", False))
+        include_all_rules = bool(payload.get("includeAllRules", False))
+        raw_rule_ids = payload.get("ruleSetIds")
+        rule_set_ids = [r.strip() for r in raw_rule_ids if isinstance(r, str) and r.strip()] if isinstance(raw_rule_ids, list) else None
+
         retriever = RegulationRetriever(law_api_key=law_api_key)
-        evidence_bundle = retriever.collect_evidence(question, keywords)
+        evidence_bundle = retriever.collect_evidence(
+            question,
+            keywords,
+            rule_set_ids=rule_set_ids,
+            include_sector_kt=include_sector_kt,
+            include_all_rules=include_all_rules,
+        )
         heuristic = self._heuristic_review(question, keywords, evidence_bundle)
 
+        settings = self._settings()
         ai_result = None
         ai_error = None
-        if self.settings.get("OPENAI_API_KEY") and evidence_bundle.get("details"):
+        if settings.get("OPENAI_API_KEY") and evidence_bundle.get("details"):
             try:
-                ai_result = self._call_openai(question, keywords, evidence_bundle)
+                ai_result = self._call_openai(question, keywords, evidence_bundle, settings)
             except Exception as exc:  # keep service usable if the model endpoint is unavailable
                 ai_error = {"code": "ai_call_failed", "message": type(exc).__name__}
 
@@ -57,22 +83,32 @@ class ReviewAgent:
             "service_status": public_status(),
         }
 
-    def search(self, query: str, law_api_key: str = "") -> dict:
-        return RegulationRetriever(law_api_key=law_api_key).search_provision(query)
+    def search(
+        self,
+        query: str,
+        law_api_key: str = "",
+        rule_set_ids: Optional[List[str]] = None,
+        include_all: bool = True,
+    ) -> dict:
+        return RegulationRetriever(law_api_key=law_api_key).search_provision(
+            query,
+            rule_set_ids=rule_set_ids,
+            include_all=include_all,
+        )
 
     def get_provision(self, provision_id: str, law_api_key: str = "") -> dict:
         return RegulationRetriever(law_api_key=law_api_key).get_provision_detail(provision_id)
 
-    def _call_openai(self, question: str, keywords: List[str], bundle: dict) -> dict:
+    def _call_openai(self, question: str, keywords: List[str], bundle: dict, settings: Dict[str, str]) -> dict:
         prompt = build_user_prompt(question, keywords, bundle.get("details", []), bundle.get("suggested", {}))
         response = requests.post(
             "https://api.openai.com/v1/responses",
             headers={
-                "Authorization": f"Bearer {self.settings['OPENAI_API_KEY']}",
+                "Authorization": f"Bearer {settings['OPENAI_API_KEY']}",
                 "Content-Type": "application/json",
             },
             json={
-                "model": self.settings.get("OPENAI_MODEL") or "gpt-5.5",
+                "model": settings.get("OPENAI_MODEL") or "gpt-5.5",
                 "input": [
                     {"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": prompt},
@@ -116,7 +152,10 @@ class ReviewAgent:
                 "reviewed_rules": [item["title"] for item in hints],
                 "evidence": [],
                 "hierarchy_review": "법률, 시행령, 시행규칙, 행정규칙 순서로 검토해야 합니다.",
-                "gaps": ["LAW_API_KEY 또는 OC 키가 없거나 검색 결과가 없습니다.", "기관별 운영규정·협약서 특약·전문기관 지침은 별도 확인이 필요할 수 있습니다."],
+                "gaps": [
+                    "LAW_API_KEY 또는 OC 키가 없거나 검색 결과가 없습니다.",
+                    "기관별 운영규정·협약서 특약·전문기관 지침은 별도 확인이 필요할 수 있습니다.",
+                ],
                 "recommended_actions": [
                     "국가법령정보센터 OC 키를 설정한 뒤 다시 분석하십시오.",
                     "협약 변경 사유, 변경 대상, 금액·기간·기관 변경 여부를 함께 입력하십시오.",
@@ -129,7 +168,7 @@ class ReviewAgent:
         label = "추가 확인 필요"
         confidence = "중간"
         rationale = "조회된 조문을 기준으로 사실관계와 요건을 대조해야 합니다."
-        if "승인" in combined and any(term in combined for term in ("협약", "변경", "연구개발과제협약")):
+        if ("사전 승인" in combined or "승인" in combined) and any(term in combined for term in ("협약", "변경", "연구개발과제협약")):
             label = "승인 필요 가능성 높음"
             rationale = "협약 변경 및 승인 관련 조문 후보가 확인되었습니다. 변경 사유가 조문상 승인 대상인지 대조해야 합니다."
         elif "통보" in combined or "보고" in combined:
@@ -140,7 +179,7 @@ class ReviewAgent:
             rationale = "제한·금지 표현이 포함된 조문 후보가 확인되었습니다."
 
         evidence = []
-        for item in details[:5]:
+        for item in details[:6]:
             quote = (item.get("content") or "").strip()
             if len(quote) > 900:
                 quote = quote[:900] + "\n..."
@@ -155,16 +194,28 @@ class ReviewAgent:
             })
 
         reviewed = []
+        ranks_seen = []
         for item in details:
             title = item.get("document_title")
+            rank_name = item.get("rank_name")
             if title and title not in reviewed:
                 reviewed.append(title)
+            if rank_name and rank_name not in ranks_seen:
+                ranks_seen.append(rank_name)
+
+        hierarchy_summary = (
+            f"위계 균형 선별을 통해 {' → '.join(ranks_seen)} 순으로 검토 후보를 확보했습니다. "
+            "하위 행정규칙은 상위 법령과 충돌하지 않는 범위에서 적용해야 합니다."
+            if ranks_seen
+            else "상위 규정부터 확인한 후보입니다. 하위 행정규칙은 상위 규정과 충돌하지 않는 범위에서 적용해야 합니다."
+        )
+
         return {
             "summary": question[:180] + ("..." if len(question) > 180 else ""),
             "decision": {"label": label, "confidence": confidence, "rationale": rationale},
             "reviewed_rules": reviewed,
             "evidence": evidence,
-            "hierarchy_review": "상위 규정부터 확인한 후보입니다. 하위 행정규칙은 상위 규정과 충돌하지 않는 범위에서 적용해야 합니다.",
+            "hierarchy_review": hierarchy_summary,
             "gaps": [
                 "협약서 특약, 사업 공고문, 전문기관 세부지침은 본 원문 검색 범위 밖일 수 있습니다.",
                 "변경 대상이 목표·기간·기관·연구개발비 중 무엇인지에 따라 승인/통보 요건이 달라질 수 있습니다.",
@@ -223,4 +274,3 @@ def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
     except json.JSONDecodeError:
         return None
     return parsed if isinstance(parsed, dict) else None
-

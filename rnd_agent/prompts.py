@@ -39,17 +39,20 @@ def build_user_prompt(question: str, keywords: List[str], details: List[dict], s
             content = content[:1800] + "\n..."
         evidence.append({
             "document_title": item.get("document_title"),
+            "rank_name": item.get("rank_name"),
             "unit_label": item.get("unit_label"),
             "title": item.get("title"),
             "provision_id": item.get("provision_id"),
             "source_url": item.get("document_source_url"),
             "effective_date": item.get("effective_date"),
             "matched_keywords": item.get("matched_keywords", []),
+            "relevance_score": item.get("relevance_score", 0),
             "content": content,
         })
     payload = {
         "situation": question,
         "keywords": keywords,
+        "selected_rule_sets": suggested.get("selected_rule_sets", []),
         "recommended_review_order": suggested.get("recommended_review_order", []),
         "evidence": evidence,
         "search_warnings": {
@@ -60,4 +63,3 @@ def build_user_prompt(question: str, keywords: List[str], details: List[dict], s
         },
     }
     return "다음 JSON 자료만 근거로 규정 검토 결과를 작성하십시오.\n" + json.dumps(payload, ensure_ascii=False, indent=2)
-
